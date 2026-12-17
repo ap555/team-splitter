@@ -148,3 +148,23 @@ def test_partial_round_skill_tie_uses_seeded_pick_order(tmp_path: Path) -> None:
     }
 
     assert larger_teams == set(TeamSplitter.TEAM_COLORS)
+
+
+def test_goalkeeper_tie_uses_seeded_team_order(tmp_path: Path) -> None:
+    """Each equally ranked team can receive the only keeper."""
+    roster = [
+        Player(name=f'Player {index}', role=Role.MIDFIELDER, skill=50)
+        for index in range(24)
+    ]
+    roster.append(Player(name='Keeper', role=Role.GOALIE, skill=50))
+    players_file = tmp_path / 'players.txt'
+    players_file.write_text('\n'.join(player.name for player in roster), encoding='utf-8')
+
+    teams_with_keeper = {
+        team.name
+        for seed in range(20)
+        for team in TeamSplitter(roster, seed).split_teams(str(players_file))
+        if team.has_goalie()
+    }
+
+    assert teams_with_keeper == set(TeamSplitter.TEAM_COLORS)

@@ -132,17 +132,16 @@ class TeamSplitter:
         goalie_round = 0
         while goalies:
             goalie_round += 1
-            # Sort teams: smallest size first, then lowest total skill
-            sorted_teams = sorted(
-                enumerate(teams),
-                key=lambda t: (t[1].size(), t[1].total_skill())
-            )
+            # Shuffle exact ties before prioritizing smaller, weaker teams.
+            team_indices = list(range(num_teams))
+            self.__random.shuffle(team_indices)
+            team_indices.sort(key=lambda idx: (teams[idx].size(), teams[idx].total_skill()))
             team_order = [f'{idx}({teams[idx].name},size={teams[idx].size()},skill={teams[idx].total_skill()})'
-                          for idx, _ in sorted_teams]
+                          for idx in team_indices]
             log.info('Goalie round %d: Team order (by size,skill) %s',
                      goalie_round, team_order)
 
-            for team_idx, _ in sorted_teams:
+            for team_idx in team_indices:
                 if not goalies:
                     break
                 goalie = goalies.pop(0)
