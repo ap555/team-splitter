@@ -210,7 +210,7 @@ class TeamSplitter:
         teams = self.__split_into_teams(players, num_teams)
 
         # Rebalance teams
-        balancer = RoleBalancer(teams)
+        balancer = RoleBalancer(teams, self.__random)
         teams = balancer.balance()
         self.__validate_team_size_balance(teams)
 

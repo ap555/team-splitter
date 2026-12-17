@@ -1,10 +1,12 @@
 import logging
+from random import Random
 from typing import Final, List, Tuple, Optional
 
 from .roster import Player, Role, Team
 from .metrics import Metrics
 
 log = logging.getLogger(__name__)
+Swap = Tuple[Team, Team, Player, Player]
 
 
 class RoleBalancer:
@@ -12,8 +14,9 @@ class RoleBalancer:
 
     __teams: List[Team]
 
-    def __init__(self, teams: List[Team]) -> None:
+    def __init__(self, teams: List[Team], rng: Optional[Random] = None) -> None:
         self.__teams = teams
+        self.__random = rng if rng is not None else Random()
 
     def balance(self) -> List[Team]:
         """
@@ -78,22 +81,27 @@ class RoleBalancer:
                (def_penalty * Metrics.DEFENDER_IMBALANCE_PENALTY) + \
                (striker_penalty * Metrics.STRIKER_IMBALANCE_PENALTY)
 
-    def __find_best_global_swap(self, current_score: float) -> Optional[Tuple[Team, Team, Player, Player]]:
+    def __find_best_global_swap(self, current_score: float) -> Optional[Swap]:
         """
         Find the single best swap across all team pairs that improves the score.
         Returns (team1, team2, player1, player2) or None.
         """
-        best_swap = None
+        best_swaps: List[Swap] = []
         best_new_score = current_score
+        candidates = [tuple(team.players) for team in self.__teams]
+        trial_teams = [Team(team.name, self.__random) for team in self.__teams]
+        for trial_team, players in zip(trial_teams, candidates):
+            for player in players:
+                trial_team.add_player(player)
 
         # Iterate through all unique pairs of teams
-        for i, t1 in enumerate(self.__teams):
-            for j in range(i + 1, len(self.__teams)):
-                t2 = self.__teams[j]
+        for i, t1 in enumerate(trial_teams):
+            for j in range(i + 1, len(trial_teams)):
+                t2 = trial_teams[j]
 
                 # Try all player swaps between these two teams
-                for p1 in t1.players:
-                    for p2 in t2.players:
+                for p1 in candidates[i]:
+                    for p2 in candidates[j]:
                         # Never swap a goalie with a non-goalie to preserve
                         # goalie distribution across teams
                         if (p1.role == Role.GOALIE) != (p2.role == Role.GOALIE):
@@ -106,12 +114,14 @@ class RoleBalancer:
                         t1.add_player(p2)
 
                         # Check new score
-                        new_metrics = Metrics(self.__teams)
+                        new_metrics = Metrics(trial_teams)
                         new_score = self.__calculate_score(new_metrics)
 
                         if new_score < best_new_score:
                             best_new_score = new_score
-                            best_swap = (t1, t2, p1, p2)
+                            best_swaps.clear()
+                        if new_score == best_new_score and new_score < current_score:
+                            best_swaps.append((self.__teams[i], self.__teams[j], p1, p2))
 
                         # Revert swap
                         t1.remove_player(p2)
@@ -119,4 +129,6 @@ class RoleBalancer:
                         t2.remove_player(p1)
                         t1.add_player(p1)
 
-        return best_swap
+        if len(best_swaps) > 1:
+            return self.__random.choice(best_swaps)
+        return best_swaps[0] if best_swaps else None

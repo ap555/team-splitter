@@ -1,3 +1,4 @@
+from random import Random
 from typing import List
 import pytest
 from team_splitter.roster import Player, Role, Team
@@ -111,3 +112,39 @@ def test_rebalancing_rejects_large_skill_cost():
     # Should NOT swap
     assert t1.role_count(Role.DEFENDER) == 3
     assert t2.role_count(Role.DEFENDER) == 1
+
+
+def test_rebalancing_checks_swaps_between_equal_rated_players() -> None:
+    """Trial swaps must not skip candidates when sorting equal ratings."""
+    first, second = Team('A'), Team('B')
+    first.add_player(create_player('A0', Role.DEFENDER, 90))
+    first.add_player(create_player('A1', Role.STRIKER, 80))
+    first.add_player(create_player('A2', Role.STRIKER, 90))
+    second.add_player(create_player('B0', Role.STRIKER, 90))
+    second.add_player(create_player('B1', Role.STRIKER, 80))
+    second.add_player(create_player('B2', Role.DEFENDER, 70))
+
+    RoleBalancer([first, second]).balance()
+
+    assert first.total_skill() == second.total_skill() == 250
+
+
+def test_rebalancing_swap_ties_use_seed_independently_of_color() -> None:
+    """Any tied team can swap, and renaming teams preserves the seeded choice."""
+    def balance_with_names(names: list[str], seed: int) -> list[list[str]]:
+        teams = [Team(name) for name in names]
+        for index, team in enumerate(teams):
+            for player_index in range(2):
+                team.add_player(create_player(
+                    f'{index}:{player_index}', Role.MIDFIELDER, 90 if index == 0 else 80
+                ))
+        RoleBalancer(teams, Random(seed)).balance()
+        return [sorted(player.name for player in team.players) for team in teams]
+
+    colors = ['Red', 'Blue', 'White', 'Green']
+    trade_partners = set()
+    for seed in range(20):
+        assignments = balance_with_names(colors, seed)
+        assert assignments == balance_with_names(colors[1:] + colors[:1], seed)
+        trade_partners.update(int(name.split(':')[0]) for name in assignments[0])
+    assert trade_partners == {0, 1, 2, 3}
