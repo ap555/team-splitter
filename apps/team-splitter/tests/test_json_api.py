@@ -1,6 +1,10 @@
+import logging
+
 import pytest
 
 from team_splitter.json_api import split_request
+from team_splitter.roster import Player, Role
+from team_splitter.team_splitter import TeamSplitter
 
 
 def request(count=6):
@@ -90,6 +94,27 @@ def test_json_process_protocol():
                              input='{', text=True, capture_output=True)
     assert invalid.returncode == 2
     assert 'error' in json.loads(invalid.stdout)
+
+
+@pytest.mark.parametrize('count', [6, 24])
+def test_file_input_and_json_share_split_log(tmp_path, caplog, count):
+    data = request(count)
+    for row in data['roster'] + data['squad']:
+        row['name'] = f"Player {row['id']}"
+    roster = [Player(row['name'], Role(row['role']), row['skill'], row['id'])
+              for row in data['roster']]
+    players_file = tmp_path / 'players.txt'
+    players_file.write_text('\n'.join(player.name for player in roster), encoding='utf-8')
+
+    with caplog.at_level(logging.INFO):
+        TeamSplitter(roster, seed=data['seed']).split_teams(str(players_file))
+        file_messages = caplog.messages
+        caplog.clear()
+        split_request(data)
+
+    assert file_messages == caplog.messages
+    assert file_messages[-1].startswith('Final teams:\n\nTeam ')
+    assert file_messages[-1].count('\n\nTeam ') == (4 if count >= 24 else 2)
 
 
 @pytest.mark.parametrize('skill', [12.5, True, '12'])

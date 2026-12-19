@@ -6,6 +6,7 @@ import re
 from collections import defaultdict
 from typing import Final, List, Optional, final
 
+from .logging_config import log_split_completion, log_split_header
 from .roster import Player, Role, Team
 
 log = logging.getLogger('file')
@@ -25,7 +26,6 @@ class TeamSplitter:
         self.__roster = roster
         self.__seed = seed if seed is not None else random.randint(0, 2**32 - 1)
         self.__random = random.Random(self.__seed)
-        log.info('Using seed: %d', self.__seed)
 
     @property
     def seed(self) -> int:
@@ -151,12 +151,6 @@ class TeamSplitter:
 
         return teams
 
-    def __print_teams(self, teams: List[Team]) -> None:
-        """Print teams with index, name, role, and skill."""
-        for team in teams:
-            print(str(team))
-            print('')
-
     def __save_finalized(self, final_teams: List[str], output_file: str) -> None:
         """Save finalized player lists to a text file."""
         with open(output_file, 'w', encoding='utf-8') as f:
@@ -206,19 +200,29 @@ class TeamSplitter:
         players = self.__validate_players(names)
         return self.split_players(players)
 
-    def split_players(self, players: List[Player]) -> List[Team]:
+    def split_players(self, players: List[Player], *, random_only: bool = False) -> List[Team]:
         """Split resolved players, preserving their IDs and duplicate display names."""
-        players = sorted(players, key=lambda player: player.skill, reverse=True)
+        log_split_header(log)
+        log.info('Using seed: %d', self.__seed)
         log.info('Number of actual players: %d', len(players))
         num_teams = 4 if len(
             players) >= TeamSplitter.MIN_PLAYER_NUMBER_FOR_4_TEAMS else 2
-        teams = self.__split_into_teams(players, num_teams)
 
-        # Rebalance teams
-        balancer = RoleBalancer(teams, self.__random)
-        teams = balancer.balance()
+        if random_only:
+            # Preserve the seeded round-robin split when all players are unrated.
+            rng = random.Random(self.__seed)
+            players = players.copy()
+            rng.shuffle(players)
+            teams = [Team(color, rng) for color in self.TEAM_COLORS[:num_teams]]
+            for index, player in enumerate(players):
+                teams[index % num_teams].add_player(player)
+        else:
+            players = sorted(players, key=lambda player: player.skill, reverse=True)
+            teams = self.__split_into_teams(players, num_teams)
+            teams = RoleBalancer(teams, self.__random).balance()
         self.__validate_team_size_balance(teams)
 
+        log.info('Final teams:\n\n%s\n', '\n\n'.join(str(team).rstrip('\n') for team in teams))
         return teams
 
     def __save_teams(self, teams: List[Team], output_file: str) -> None:
@@ -233,6 +237,5 @@ class TeamSplitter:
         Public method: read input names, validate, split teams, and save output.
         """
         teams = self.split_teams(file_path)
-        self.__print_teams(teams)
         self.__save_teams(teams, output_file)
-        print(f'Done. Teams are saved as {output_file}')
+        log_split_completion(log, f'Teams are saved as {output_file}')
