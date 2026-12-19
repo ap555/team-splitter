@@ -1,10 +1,18 @@
 import os
 import platform
+import logging
 from logging.config import dictConfig
 from pathlib import Path
 
+from .version import __version__, git_revision
 
-def initialize_logging():
+
+def log_split_header(log: logging.Logger) -> None:
+    version = __version__.partition('+')[0]
+    log.info('\nTeamSplitter by Alex Prikhodko, v%s, rev %s', version, git_revision())
+
+
+def initialize_logging(*, console: bool = True):
     localappdata_path = os.getenv('LOCALAPPDATA') if platform.system(
     ) == 'Windows' else os.path.join(Path.home(), '.local')
     company_name = 'we828'
@@ -43,6 +51,6 @@ def initialize_logging():
         },
         'root': {                                     # ← configure root here
             'level': 'INFO',                         # or DEBUG, whatever you need
-            'handlers': ['console', 'file'],
+            'handlers': ['console', 'file'] if console else ['file'],
         },
     })

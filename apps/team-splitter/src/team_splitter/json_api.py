@@ -2,12 +2,15 @@
 
 import argparse
 import json
-import random
+import logging
 import sys
 from typing import Any
 
-from .roster import Player, Role, Team
+from .logging_config import initialize_logging, log_split_header
+from .roster import Player, Role
 from .team_splitter import TeamSplitter
+
+log = logging.getLogger('file')
 
 
 def split_request(request: dict[str, Any]) -> dict[str, Any]:
@@ -33,6 +36,9 @@ def split_request(request: dict[str, Any]) -> dict[str, Any]:
     if len(set(ids)) != len(ids):
         raise ValueError('Duplicate squad ID')
     if len(ids) < 6:
+        log_split_header(log)
+        log.info('Number of actual players: %d', len(ids))
+        log.info('Too few players to split into teams')
         return {'teams': []}
     unknown = [player_id for player_id in ids if player_id not in known]
     if unknown and policy == 'error':
@@ -46,15 +52,7 @@ def split_request(request: dict[str, Any]) -> dict[str, Any]:
     if seed is not None and (isinstance(seed, bool) or not isinstance(seed, int)):
         raise ValueError('seed must be an integer')
     splitter = TeamSplitter(players, seed=seed)
-    if not skills:
-        rng = random.Random(splitter.seed)
-        rng.shuffle(players)
-        count = 4 if len(players) >= TeamSplitter.MIN_PLAYER_NUMBER_FOR_4_TEAMS else 2
-        teams = [Team(color, rng) for color in TeamSplitter.TEAM_COLORS[:count]]
-        for index, player in enumerate(players):
-            teams[index % count].add_player(player)
-    else:
-        teams = splitter.split_players(players)
+    teams = splitter.split_players(players, random_only=not skills)
     return {'seed': splitter.seed, 'teams': [
         {'name': team.name, 'players': [
             {'id': p.id, 'name': p.name, 'role': p.role.value, 'skill': p.skill}
@@ -75,6 +73,7 @@ def _identity(item: Any) -> tuple[str, str]:
 def main() -> None:
     """Read one UTF-8 JSON request on stdin and emit one JSON response."""
     argparse.ArgumentParser(description=__doc__).parse_args()
+    initialize_logging(console=False)
     try:
         request = json.load(sys.stdin)
         if not isinstance(request, dict):
