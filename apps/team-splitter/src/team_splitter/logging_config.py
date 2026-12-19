@@ -4,14 +4,13 @@ import logging
 from logging.config import dictConfig
 from pathlib import Path
 
-from .version import __version__, git_revision
+from .version import __version__
 
 
 def log_split_header(log: logging.Logger) -> None:
-    version = __version__.partition('+')[0]
     log.info('')
     log.info('********************START*********************************************')
-    log.info('TeamSplitter by Alex Prikhodko, v%s, rev %s', version, git_revision())
+    log.info('TeamSplitter by Alex Prikhodko, v%s', __version__)
 
 
 def log_split_completion(log: logging.Logger, message: str) -> None:

@@ -222,7 +222,7 @@ class TeamSplitter:
             teams = RoleBalancer(teams, self.__random).balance()
         self.__validate_team_size_balance(teams)
 
-        log.info('Final teams:\n\n%s', '\n\n'.join(str(team).rstrip('\n') for team in teams))
+        log.info('Final teams:\n\n%s\n', '\n\n'.join(str(team).rstrip('\n') for team in teams))
         return teams
 
     def __save_teams(self, teams: List[Team], output_file: str) -> None:
