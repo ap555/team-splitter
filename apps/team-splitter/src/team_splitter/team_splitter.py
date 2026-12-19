@@ -6,7 +6,7 @@ import re
 from collections import defaultdict
 from typing import Final, List, Optional, final
 
-from .logging_config import log_split_header
+from .logging_config import log_split_completion, log_split_header
 from .roster import Player, Role, Team
 
 log = logging.getLogger('file')
@@ -238,4 +238,4 @@ class TeamSplitter:
         """
         teams = self.split_teams(file_path)
         self.__save_teams(teams, output_file)
-        print(f'Done. Teams are saved as {output_file}')
+        log_split_completion(log, f'Teams are saved as {output_file}')

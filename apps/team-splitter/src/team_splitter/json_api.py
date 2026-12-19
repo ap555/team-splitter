@@ -6,7 +6,7 @@ import logging
 import sys
 from typing import Any
 
-from .logging_config import initialize_logging, log_split_header
+from .logging_config import initialize_logging, log_split_completion, log_split_header
 from .roster import Player, Role
 from .team_splitter import TeamSplitter
 
@@ -85,6 +85,7 @@ def main() -> None:
         raise SystemExit(2)
     json.dump(response, sys.stdout, ensure_ascii=False, allow_nan=False)
     sys.stdout.write('\n')
+    log_split_completion(log, 'Team results written as JSON for the caller.')
 
 
 if __name__ == '__main__':

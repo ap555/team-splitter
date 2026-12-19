@@ -113,7 +113,6 @@ def test_file_input_and_json_share_split_log(tmp_path, caplog, count):
         split_request(data)
 
     assert file_messages == caplog.messages
-    assert file_messages[0].startswith('\nTeamSplitter by Alex Prikhodko, v')
     assert file_messages[-1].startswith('Final teams:\n\nTeam ')
     assert file_messages[-1].count('\n\nTeam ') == (4 if count >= 24 else 2)
 

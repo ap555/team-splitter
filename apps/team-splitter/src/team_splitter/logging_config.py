@@ -9,7 +9,13 @@ from .version import __version__, git_revision
 
 def log_split_header(log: logging.Logger) -> None:
     version = __version__.partition('+')[0]
-    log.info('\nTeamSplitter by Alex Prikhodko, v%s, rev %s', version, git_revision())
+    log.info('')
+    log.info('********************START*********************************************')
+    log.info('TeamSplitter by Alex Prikhodko, v%s, rev %s', version, git_revision())
+
+
+def log_split_completion(log: logging.Logger, message: str) -> None:
+    log.info('%s\nDone.', message)
 
 
 def initialize_logging(*, console: bool = True):
