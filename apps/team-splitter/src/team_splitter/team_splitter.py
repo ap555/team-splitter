@@ -95,11 +95,10 @@ class TeamSplitter:
 
             # For final round: if remaining players < num_teams, pick by lowest skill
             if is_final_round and remaining_players < num_teams:
-                sorted_teams = sorted(
-                    enumerate(teams),
-                    key=lambda t: Metrics.effective_skill(t[1])
+                # Keep the seeded snake order for teams tied on skill.
+                pick_order = sorted(
+                    pick_order, key=lambda idx: Metrics.effective_skill(teams[idx])
                 )
-                pick_order = [idx for idx, _ in sorted_teams]
                 log.info('Round %d (final, %d players left): Pick order by skill %s',
                          round_idx + 1, remaining_players,
                          [teams[idx].name for idx in pick_order])
@@ -133,17 +132,16 @@ class TeamSplitter:
         goalie_round = 0
         while goalies:
             goalie_round += 1
-            # Sort teams: smallest size first, then lowest total skill
-            sorted_teams = sorted(
-                enumerate(teams),
-                key=lambda t: (t[1].size(), t[1].total_skill())
-            )
+            # Shuffle exact ties before prioritizing smaller, weaker teams.
+            team_indices = list(range(num_teams))
+            self.__random.shuffle(team_indices)
+            team_indices.sort(key=lambda idx: (teams[idx].size(), teams[idx].total_skill()))
             team_order = [f'{idx}({teams[idx].name},size={teams[idx].size()},skill={teams[idx].total_skill()})'
-                          for idx, _ in sorted_teams]
+                          for idx in team_indices]
             log.info('Goalie round %d: Team order (by size,skill) %s',
                      goalie_round, team_order)
 
-            for team_idx, _ in sorted_teams:
+            for team_idx in team_indices:
                 if not goalies:
                     break
                 goalie = goalies.pop(0)
@@ -217,7 +215,7 @@ class TeamSplitter:
         teams = self.__split_into_teams(players, num_teams)
 
         # Rebalance teams
-        balancer = RoleBalancer(teams)
+        balancer = RoleBalancer(teams, self.__random)
         teams = balancer.balance()
         self.__validate_team_size_balance(teams)
 
