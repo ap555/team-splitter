@@ -34,7 +34,7 @@ def initialize_logging():
             'file': {
                 'class': 'logging.handlers.RotatingFileHandler',
                 'filename': log_path,
-                'maxBytes': 10000000,
+                'maxBytes': 500_000,
                 'backupCount': 2,
                 # 'level': 'INFO',
                 'formatter': 'default',
